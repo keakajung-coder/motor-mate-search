@@ -1,6 +1,13 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { addTag, parseTags, partMatchesKeyword, partSearchText, removeTag } from "./parts-search";
+import {
+  addTag,
+  parseTags,
+  partMatchesKeyword,
+  partSearchText,
+  removeTag,
+  resolvePartsSearchMachine,
+} from "./parts-search";
 
 const part = {
   name: "ไส้กรองอากาศ",
@@ -59,4 +66,38 @@ test("addTag ไม่เพิ่มค่าซ้ำ (ไม่สนตั�
 
 test("removeTag ลบเฉพาะค่าที่ตรง", () => {
   assert.deepEqual(removeTag(["A", "B", "C"], "B"), ["A", "C"]);
+});
+
+test("เลือกเครื่องที่ตรงเป๊ะก่อนผลอะไหล่หรือผลใกล้เคียง", () => {
+  const exact = { id: "unit-exact", serial_number: "SN-100" };
+  const linked = { id: "unit-linked", serial_number: "SN-200" };
+  const result = resolvePartsSearchMachine({
+    rankedMachines: [{ machine: exact, score: 0 }, { machine: linked, score: 2 }],
+    matchingParts: [{ id: "part-1", part_number: "AF-1" }],
+    units: [exact, linked],
+    links: [{ machine_unit_id: linked.id, product_id: "part-1" }],
+  });
+  assert.equal(result?.id, "unit-exact");
+});
+
+test("รหัสอะไหล่เปิดเครื่องที่ผูกไว้แทนผลเครื่องใกล้เคียงที่ไม่เกี่ยว", () => {
+  const unrelated = { id: "unit-unrelated", serial_number: "SN-100" };
+  const linked = { id: "unit-linked", serial_number: "SN-200" };
+  const result = resolvePartsSearchMachine({
+    rankedMachines: [{ machine: unrelated, score: 2 }],
+    matchingParts: [{ id: "part-1", part_number: "AF-1" }],
+    units: [unrelated, linked],
+    links: [{ machine_unit_id: linked.id, product_id: "part-1" }],
+  });
+  assert.equal(result?.id, "unit-linked");
+});
+
+test("ไม่เปิดเครื่องเมื่อไม่พบข้อมูลที่ตรงหรือเครื่องที่ผูกกับอะไหล่", () => {
+  const result = resolvePartsSearchMachine({
+    rankedMachines: [],
+    matchingParts: [],
+    units: [],
+    links: [],
+  });
+  assert.equal(result, null);
 });

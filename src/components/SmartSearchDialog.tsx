@@ -21,7 +21,7 @@ import { useIssues } from "@/components/TroubleshootPanel";
 import { deleteAsAdmin, useAccess } from "@/lib/access";
 import { ensureDirectoryEntries } from "@/lib/directory";
 import { toast } from "sonner";
-import { splitGenuineCrossRef, type PartPickRow } from "@/lib/parts-search";
+import { resolvePartsSearchMachine, splitGenuineCrossRef, type PartPickRow } from "@/lib/parts-search";
 
 import { linkedPartCatalog, type MachinePartLink } from "@/lib/machine-part-links";
 
@@ -103,10 +103,12 @@ export function SmartSearchDialog({
   open,
   onOpenChange,
   onConfirm,
+  onOpenPassport,
 }: {
   open: boolean;
   onOpenChange: (o: boolean) => void;
   onConfirm: (p: { text: string; seller: string | null; status: string | null }) => void;
+  onOpenPassport: (serialNumber: string) => void;
 }) {
   const [mode, setMode] = useState<Mode>("parts");
   const [text, setText] = useState("");
@@ -121,6 +123,7 @@ export function SmartSearchDialog({
   const [appts, setAppts] = useState<ApptLite[]>([]);
   const [loading, setLoading] = useState(false);
   const [loadError, setLoadError] = useState<string | null>(null);
+  const [searchFeedback, setSearchFeedback] = useState<string | null>(null);
   const [products, setProducts] = useState<PartPickRow[]>([]);
   const [links, setLinks] = useState<MachinePartLink[]>([]);
   const [revision, setRevision] = useState(0);
@@ -271,6 +274,22 @@ export function SmartSearchDialog({
     }
   }, [products, links, unitResults, kw]);
 
+  const matchingParts = useMemo(
+    () => [...partGroups.genuine, ...partGroups.crossRef],
+    [partGroups],
+  );
+
+  const openPassport = (serialNumber: string) => {
+    const serial = String(serialNumber ?? "").trim();
+    if (!serial) {
+      setSearchFeedback("ยังไม่มีข้อมูลในระบบ");
+      return;
+    }
+    setSearchFeedback(null);
+    onOpenPassport(serial);
+    onOpenChange(false);
+  };
+
   const togglePick = (id: string) =>
     setPicked((prev) => {
       const n = new Set(prev);
@@ -294,6 +313,29 @@ export function SmartSearchDialog({
   };
 
   const confirm = () => {
+    setSearchFeedback(null);
+    if (mode === "parts") {
+      if (loading) {
+        setSearchFeedback("กำลังโหลดข้อมูล กรุณาลองอีกครั้ง");
+        return;
+      }
+      if (loadError) {
+        setSearchFeedback(loadError);
+        return;
+      }
+      const target = resolvePartsSearchMachine({
+        rankedMachines: unitResults.map(({ u, score }) => ({ machine: u, score })),
+        matchingParts,
+        units,
+        links,
+      });
+      if (!kw || !target?.serial_number) {
+        setSearchFeedback("ยังไม่มีข้อมูลในระบบ");
+        return;
+      }
+      openPassport(target.serial_number);
+      return;
+    }
     try {
       onConfirm({ text: kw, seller, status });
       onOpenChange(false);
@@ -339,7 +381,10 @@ export function SmartSearchDialog({
             <Input
               autoFocus
               value={text}
-              onChange={(e) => setText(e.target.value)}
+              onChange={(e) => {
+                setText(e.target.value);
+                setSearchFeedback(null);
+              }}
               onKeyDown={(e) => {
                 if (e.key === "Enter" && !e.nativeEvent.isComposing) {
                   e.preventDefault();
@@ -356,10 +401,15 @@ export function SmartSearchDialog({
               className="h-12 pl-9 text-base"
             />
           </div>
-          <Button className="h-12 px-5" onClick={confirm}>
+          <Button className="h-12 px-5" onClick={confirm} disabled={mode === "parts" && loading}>
             ตกลง
           </Button>
         </div>
+        {searchFeedback && (
+          <p role="status" aria-live="polite" className="rounded-md border border-destructive/30 bg-destructive/5 px-3 py-2 text-sm font-medium text-destructive">
+            {searchFeedback}
+          </p>
+        )}
 
         {mode === "planner" && (
           <div className="grid min-w-0 grid-cols-1 items-end gap-2 lg:grid-cols-[minmax(0,1fr)_minmax(0,1fr)_auto]">
@@ -522,10 +572,7 @@ export function SmartSearchDialog({
                 <div key={u.id} className="flex items-center gap-1 rounded-lg bg-card px-2 hover:bg-accent">
                   <button
                     type="button"
-                    onClick={() => {
-                      onConfirm({ text: u.serial_number ?? "", seller, status });
-                      onOpenChange(false);
-                    }}
+                    onClick={() => openPassport(u.serial_number)}
                     className="block min-w-0 flex-1 px-1 py-2 text-left text-sm"
                   >
                     <div className="flex flex-wrap items-center gap-2">

@@ -70,6 +70,61 @@ export type PartPickRow = {
   supported_serials?: string[] | null;
 };
 
+export type PassportSearchMachine = {
+  id: string;
+  serial_number?: string | null;
+};
+
+export type PassportSearchLink = {
+  machine_unit_id?: string | null;
+  product_id?: string | null;
+  cross_reference_parts?: string[] | null;
+};
+
+/** Selects the best machine hit, preferring exact equipment matches and then part-linked equipment. */
+export function resolvePartsSearchMachine<T extends PassportSearchMachine>({
+  rankedMachines,
+  matchingParts,
+  units,
+  links,
+}: {
+  rankedMachines: Array<{ machine: T; score: number }>;
+  matchingParts: PartPickRow[];
+  units: T[];
+  links: PassportSearchLink[];
+}): T | null {
+  const exactMachine = rankedMachines.find((match) => match.score === 0)?.machine;
+  if (exactMachine) return exactMachine;
+
+  const productIds = new Set(matchingParts.map((part) => part.id));
+  const partCodes = new Set(
+    matchingParts
+      .flatMap((part) => [part.part_number ?? "", ...(part.cross_reference_parts ?? [])])
+      .map((value) => norm(value))
+      .filter(Boolean),
+  );
+  const linkedUnitIds = new Set(
+    links
+      .filter((link) =>
+        (link.product_id != null && productIds.has(link.product_id)) ||
+        (link.cross_reference_parts ?? []).some((code) => partCodes.has(norm(code))),
+      )
+      .map((link) => link.machine_unit_id)
+      .filter((id): id is string => Boolean(id)),
+  );
+  const supportedSerials = new Set(
+    matchingParts.flatMap((part) => (part.supported_serials ?? []).map((serial) => norm(serial))).filter(Boolean),
+  );
+  const linkedMachine = units.find((unit) =>
+    linkedUnitIds.has(unit.id) || supportedSerials.has(norm(unit.serial_number)),
+  );
+  if (linkedMachine) return linkedMachine;
+
+  // A part hit without a machine relationship must not open an unrelated fuzzy machine result.
+  if (matchingParts.length > 0) return null;
+  return rankedMachines[0]?.machine ?? null;
+}
+
 /**
  * แยกผลค้นหาอะไหล่เป็น "อะไหล่แท้" (ผูกกับเครื่อง/S/N ที่ค้นเจอ หรือรหัสหลักตรงคำค้น)
  * และ "อะไหล่เทียบ" (รหัสอยู่ในรายการเทียบของอะไหล่แท้ หรือคำค้นตรงเฉพาะรหัสเทียบ)

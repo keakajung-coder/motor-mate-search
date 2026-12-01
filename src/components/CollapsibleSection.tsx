@@ -1,10 +1,9 @@
 import { useState, type ReactNode } from "react";
-import { ChevronDown, Eye, EyeOff } from "lucide-react";
-import { Button } from "@/components/ui/button";
+import { ChevronDown } from "lucide-react";
 
 /**
  * กล่องข้อมูลแบบพับเก็บได้ (ค่าเริ่มต้น = พับปิดไว้)
- * มีปุ่ม "ดูเพิ่มเติม / ซ่อนข้อมูล" ทั้งหัวแถวและท้ายแถว
+ * ใช้ปุ่มเปิด/ปิดเพียงจุดเดียวที่หัวแถว
  */
 export function CollapsibleSection({
   title,
@@ -40,18 +39,6 @@ export function CollapsibleSection({
       {open && (
         <div className="space-y-3 border-t p-3">
           {children}
-          <div className="no-print flex justify-end">
-            <Button size="sm" variant="ghost" onClick={() => setOpen(false)}>
-              <EyeOff className="mr-1 h-4 w-4" /> ซ่อนข้อมูล
-            </Button>
-          </div>
-        </div>
-      )}
-      {!open && (
-        <div className="no-print flex justify-end px-3 pb-2">
-          <Button size="sm" variant="ghost" onClick={() => setOpen(true)}>
-            <Eye className="mr-1 h-4 w-4" /> ดูเพิ่มเติม
-          </Button>
         </div>
       )}
     </div>

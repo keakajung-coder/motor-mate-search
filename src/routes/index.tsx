@@ -122,6 +122,7 @@ function HomePage() {
   const [searchOpen, setSearchOpen] = useState(false);
   const [scannerOpen, setScannerOpen] = useState(false);
   const [historyTarget, setHistoryTarget] = useState<string | null>(null);
+  const [historyInitialTab, setHistoryInitialTab] = useState<"timeline" | "parts">("timeline");
   const [seller, setSeller] = useState<string | null>(null);
   const [statusFilter, setStatusFilter] = useState<string | null>(null);
   const [focusToken, setFocusToken] = useState(0);
@@ -205,7 +206,10 @@ function HomePage() {
             statusFilter={statusFilter}
             setStatusFilter={setStatusFilter}
             focusToken={focusToken}
-            onOpenHistory={(sn) => setHistoryTarget(sn)}
+            onOpenHistory={(sn) => {
+              setHistoryInitialTab("timeline");
+              setHistoryTarget(sn);
+            }}
           />
         </TabsContent>
         <TabsContent value="catalog" className="mt-4">
@@ -225,6 +229,10 @@ function HomePage() {
           setTab("sn");
           setFocusToken((n) => n + 1);
         }}
+        onOpenPassport={(sn) => {
+          setHistoryInitialTab("parts");
+          setHistoryTarget(sn);
+        }}
       />
 
       {/* Dialog แฟ้มประวัติเครื่องจักร (Digital Passport & Maintenance Timeline) */}
@@ -233,6 +241,7 @@ function HomePage() {
           open={!!historyTarget}
           onOpenChange={(open) => !open && setHistoryTarget(null)}
           serialNumber={historyTarget}
+          initialTab={historyInitialTab}
         />
       )}
 
@@ -240,7 +249,10 @@ function HomePage() {
       <MachineQrScannerDialog
         open={scannerOpen}
         onOpenChange={setScannerOpen}
-        onSelectMachine={(sn) => setHistoryTarget(sn)}
+        onSelectMachine={(sn) => {
+          setHistoryInitialTab("timeline");
+          setHistoryTarget(sn);
+        }}
       />
 
       {/* ปุ่มเขียนใบสั่งงานใหม่ — ขอบล่างสุดของหน้าจอ */}

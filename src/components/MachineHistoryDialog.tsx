@@ -77,16 +77,18 @@ export function MachineHistoryDialog({
   serialNumber,
   machineUnitId,
   initialUnit,
+  initialTab = "timeline",
 }: {
   open: boolean;
   onOpenChange: (open: boolean) => void;
   serialNumber?: string | null;
   machineUnitId?: string | null;
   initialUnit?: any;
+  initialTab?: "timeline" | "checklists" | "profile" | "parts" | "passport";
 }) {
   const [loading, setLoading] = useState<boolean>(false);
   const [data, setData] = useState<MachineHistoryData | null>(null);
-  const [tab, setTab] = useState<"timeline" | "checklists" | "profile" | "parts" | "passport">("timeline");
+  const [tab, setTab] = useState<"timeline" | "checklists" | "profile" | "parts" | "passport">(initialTab);
   const [timelineFilter, setTimelineFilter] = useState<string>("all");
   const [expandedChecklistId, setExpandedChecklistId] = useState<string | null>(null);
   const [inspectionViewMode, setInspectionViewMode] = useState<"matrix" | "cards">("matrix");
@@ -123,6 +125,7 @@ export function MachineHistoryDialog({
 
   useEffect(() => {
     if (open) {
+      setTab(initialTab);
       void loadData();
     } else {
       setData(null);
@@ -132,7 +135,7 @@ export function MachineHistoryDialog({
       setExpandedChecklistId(null);
       setInspectionViewMode("matrix");
     }
-  }, [open, serialNumber, machineUnitId]);
+  }, [open, serialNumber, machineUnitId, initialTab]);
 
   useEffect(() => {
     if (!open) return;
