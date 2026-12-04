@@ -8,13 +8,14 @@ import { Button } from "@/components/ui/button";
 import { Switch } from "@/components/ui/switch";
 import { DateInput, toBEDisplay } from "@/components/ui/date-input";
 import { weeklySummaryQuery } from "@/lib/weekly-summary-query";
+import type { RepairOrderSummarySource } from "@/lib/repair-orders";
 import { bangkokDate, buildWeeklySummary, weekRange, filterSummaryJobs, summaryJobSearch, summaryStage, type JobFilter, type ReportJob } from "@/lib/weekly-summary";
 import { summarySheets, type SummaryPalette } from "@/lib/weekly-summary-excel";
 import { exportFilename, exportDateLabel } from "@/lib/export-filename";
 import { saveFile } from "@/lib/report";
 import { toast } from "sonner";
 
-const sections = { kpi: "การ์ดสรุป", technicians: "กราฟงานช่าง", machines: "สถานะเครื่องจักร", backlog: "ตารางงานค้าง" };
+const sections = { kpi: "การ์ดสรุป", technicians: "กราฟงานช่าง", machines: "สถานะเครื่องจักร", backlog: "ตารางงานค้าง", shop: "เครื่องค้างช้อป" };
 const stageLabels = { completed: "เสร็จเรียบร้อย", quoted: "อยู่ระหว่างเสนอราคา", pending: "งานค้าง / ยังไม่ดำเนินการ", active: "กำลังดำเนินการ", all: "งานทั้งหมด" };
 const chartColors = ["var(--summary-success)", "var(--summary-info)", "var(--summary-attention)", "var(--chart-2)", "var(--destructive)", "var(--muted-foreground)"];
 function palette(): SummaryPalette {
@@ -30,7 +31,7 @@ export default function WeeklySummaryDashboard() {
   const { data, isFetching, error } = useSuspenseQuery(weeklySummaryQuery);
   const qc = useQueryClient();
   const [range, setRange] = useState(() => weekRange());
-  const [show, setShow] = useState({ kpi: true, technicians: true, machines: true, backlog: true });
+  const [show, setShow] = useState({ kpi: true, technicians: true, machines: true, backlog: true, shop: true });
   const [drill, setDrill] = useState<JobFilter | null>(null);
   const [controls, setControls] = useState(true);
   const [file, setFile] = useState<{ blob: Blob; filename: string } | null>(null);
@@ -85,6 +86,7 @@ export default function WeeklySummaryDashboard() {
         {show.machines && <section aria-label="สถานะเครื่องจักร" className="min-w-0"><div className="mb-3 flex flex-wrap items-center justify-between gap-2"><h2 className="text-lg font-semibold">สถานะเครื่องจักร</h2><span className="text-xs text-muted-foreground">ทั้งหมดปัจจุบัน · {summary.machineTotal} เครื่อง</span></div>{summary.machineTotal > 0 && <div className="relative h-48"><ResponsiveContainer width="100%" height="100%"><PieChart><Pie data={summary.machines.filter(g => g.count > 0)} dataKey="count" nameKey="name" innerRadius={58} outerRadius={82} paddingAngle={3} stroke="var(--card)" isAnimationActive={false}>{summary.machines.filter(g => g.count > 0).map(g => <Cell key={g.name} fill={chartColors[summary.machines.indexOf(g) % chartColors.length]} />)}</Pie><Tooltip contentStyle={{ background: "var(--popover)", borderColor: "var(--border)", color: "var(--foreground)" }} formatter={(v: number) => [`${v} เครื่อง`, "จำนวน"]} /></PieChart></ResponsiveContainer><div className="pointer-events-none absolute inset-0 flex flex-col items-center justify-center"><strong className="text-2xl tabular-nums">{summary.machineTotal}</strong><span className="text-xs text-muted-foreground">เครื่อง</span></div></div>}<div className="divide-y">{summary.machines.map((g, i) => <div key={g.name} className="flex items-center justify-between gap-3 py-2.5 text-sm"><span className="flex min-w-0 items-center gap-2"><span className="size-2 shrink-0 rounded-full" style={{ backgroundColor: chartColors[i % chartColors.length] }} />{g.name}</span><span className="shrink-0 tabular-nums"><strong>{g.count}</strong><span className="ml-3 text-xs text-muted-foreground">{g.percent.toFixed(1)}%</span></span></div>)}</div></section>}
       </div>}
       {show.backlog && <section aria-label="งานที่ยังไม่ดำเนินการ" className="min-w-0 border-t pt-6"><div className="mb-4 flex flex-wrap items-center justify-between gap-2"><h2 className="text-lg font-semibold">งานที่ยังไม่ดำเนินการ <span className="ml-2 text-destructive">{summary.backlog.length}</span></h2><span className="text-xs text-muted-foreground">วันเข้าบริการ · หากยังไม่กำหนด ใช้วันที่บันทึก</span></div><JobTable jobs={summary.backlog} /></section>}
+      {show.shop && <section aria-label="เครื่องค้างช้อป" className="min-w-0 border-t pt-6"><div className="mb-4 flex flex-wrap items-center justify-between gap-2"><h2 className="text-lg font-semibold">เครื่องค้างช้อป <span className="ml-2 text-muted-foreground">{data.repairOrders.length}</span></h2><span className="text-xs text-muted-foreground">เครื่องที่รับเข้าช้อปและยังไม่บันทึกว่าส่งออก</span></div><ShopMachineTable orders={data.repairOrders} /></section>}
       {!Object.values(show).some(Boolean) && <Empty text="ซ่อนทุกส่วนแล้ว" />}
     </>}
     <Dialog open={valid && !!drill} onOpenChange={open => { if (!open) setDrill(null); }}>
@@ -96,6 +98,10 @@ export default function WeeklySummaryDashboard() {
   </div>;
 }
 function Empty({ text }: { text: string }) { return <div className="flex min-h-40 flex-col items-center justify-center gap-3 border-y border-dashed text-sm text-muted-foreground"><Wrench className="size-6" />{text}</div>; }
+function ShopMachineTable({ orders }: { orders: RepairOrderSummarySource[] }) {
+  if (!orders.length) return <Empty text="ไม่มีเครื่องค้างช้อป" />;
+  return <div className="force-scrollbar max-h-[560px] overflow-auto"><table className="w-full min-w-[620px] border-collapse text-left text-sm"><thead className="sticky top-0 z-10 bg-muted text-muted-foreground"><tr>{["เครื่อง/รุ่น · S/N", "วันที่รับเข้าช้อป", "ลูกค้า · อาการ/หมายเหตุ"].map((heading) => <th key={heading} className="border-b px-4 py-3 font-medium">{heading}</th>)}</tr></thead><tbody className="divide-y">{orders.map((order) => <tr key={order.id} className="bg-card"><td className="px-4 py-3"><div className="font-medium">{order.equipment_model || "ยังไม่ระบุรุ่น"}</div>{order.serial_number && <div className="mt-1 text-xs text-muted-foreground">S/N: {order.serial_number}</div>}</td><td className="whitespace-nowrap px-4 py-3">{toBEDisplay(order.check_in_date)}</td><td className="max-w-[36rem] break-words px-4 py-3"><div className="font-medium">{order.company_name}</div>{(order.issue_description || order.next_action) && <div className="mt-1 line-clamp-2 whitespace-pre-wrap text-xs text-muted-foreground">{[order.issue_description, order.next_action].filter(Boolean).join(" · ")}</div>}</td></tr>)}</tbody></table></div>;
+}
 function JobTable({ jobs }: { jobs: ReportJob[] }) {
   if (!jobs.length) return <Empty text="ไม่มีงานในช่วงวันที่เลือก" />;
   return <div className="force-scrollbar max-h-[560px] overflow-auto"><table className="w-full min-w-[840px] border-collapse text-left text-sm"><thead className="sticky top-0 z-10 bg-muted text-muted-foreground"><tr>{["ลูกค้า / S/N", "รายละเอียดงาน", "ช่างรับผิดชอบ", "สถานะ", "วันที่บันทึก", "วันเข้าบริการ", ""].map((h, i) => <th key={i} className="border-b px-4 py-3 font-medium">{h}</th>)}</tr></thead><tbody className="divide-y">{jobs.map(j => <tr key={`${j.source}:${j.id}`} className="bg-card hover:bg-accent/40">

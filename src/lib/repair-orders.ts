@@ -21,6 +21,17 @@ export function isInShop(order: Pick<RepairOrder, "status">) {
   return repairStatus(order.status) !== "Completed";
 }
 
+export type RepairOrderSummarySource = Pick<RepairOrder,
+  "id" | "status" | "equipment_model" | "serial_number" | "check_in_date" | "company_name" | "issue_description" | "next_action"
+>;
+
+/** รายการสำหรับตารางประชุม: ใช้เฉพาะเครื่องที่ยังไม่ถูกบันทึกว่าส่งออกแล้ว */
+export function inShopSummaryRows(orders: RepairOrderSummarySource[]) {
+  return orders.filter(isInShop).sort((a, b) =>
+    a.check_in_date.localeCompare(b.check_in_date) || a.company_name.localeCompare(b.company_name, "th"),
+  );
+}
+
 /** ค้นหาจากบริษัท รุ่นเครื่อง S/N ผู้ขาย ผู้ติดต่อ หรือเบอร์โทร */
 export function repairSearch(order: RepairOrder, query: string) {
   const q = query.trim().toLowerCase();

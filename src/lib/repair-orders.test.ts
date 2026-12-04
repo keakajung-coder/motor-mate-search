@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { buildRepairReport, isInShop, repairSearch, repairStatus, type RepairOrder } from "./repair-orders";
+import { buildRepairReport, inShopSummaryRows, isInShop, repairSearch, repairStatus, type RepairOrder, type RepairOrderSummarySource } from "./repair-orders";
 
 const row = (over: Partial<RepairOrder>): RepairOrder => ({
   id: "1", company_name: "บริษัท เอ", contact_person: null, contact_phone: null, sales_person: null,
@@ -40,4 +40,19 @@ test("weekly report counts in-shop machines by status and deliveries in range", 
   assert.equal(report.byStatus.find((s) => s.status === "Pending")?.count, 1);
   assert.equal(report.byStatus.find((s) => s.status === "Completed")?.count, 3);
   assert.deepEqual(report.delivered.map((o) => o.id), ["d"]);
+});
+
+test("weekly meeting rows include only in-shop repairs and preserve the recorded summary fields", () => {
+  const rows: RepairOrderSummarySource[] = [
+    { id: "later", status: "Ready", equipment_model: "GA37", serial_number: "SN-37", check_in_date: "2026-11-05", company_name: "บริษัท บี", issue_description: "เสียงดัง", next_action: "รอส่ง" },
+    { id: "earlier", status: "Waiting Parts", equipment_model: "GA22", serial_number: null, check_in_date: "2026-11-01", company_name: "บริษัท เอ", issue_description: null, next_action: "รออะไหล่" },
+    { id: "delivered", status: "Completed", equipment_model: "GA11", serial_number: "SN-11", check_in_date: "2026-10-30", company_name: "บริษัท ซี", issue_description: "ซ่อมแล้ว", next_action: null },
+  ];
+
+  assert.deepEqual(inShopSummaryRows(rows).map((row) => row.id), ["earlier", "later"]);
+  assert.equal(inShopSummaryRows(rows)[1]?.equipment_model, "GA37");
+  assert.equal(inShopSummaryRows(rows)[1]?.serial_number, "SN-37");
+  assert.equal(inShopSummaryRows(rows)[1]?.check_in_date, "2026-11-05");
+  assert.equal(inShopSummaryRows(rows)[1]?.company_name, "บริษัท บี");
+  assert.equal(inShopSummaryRows(rows)[1]?.issue_description, "เสียงดัง");
 });
