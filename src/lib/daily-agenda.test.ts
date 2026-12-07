@@ -1,6 +1,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { agendaForDate, bangkokToday, formatAgendaLine, shiftIsoDate, type AgendaJob } from "./daily-agenda";
+import { agendaHolidayName, parseHolidayCalendar } from "./holiday-calendar";
 
 const jobs: AgendaJob[] = [
   { id: "1", visit_date: "2026-11-25", visit_time: "13:00", customer_name: "B", staff_name: "สมชาย, วิชัย", sales_rep: "นภา", status: "closed" },
@@ -40,4 +41,20 @@ test("15:30 shows tomorrow, 08:00 shows today", async () => {
   assert.equal(dueAgendaSlot(15 * 60 + 30)?.dayOffset, 1);
   assert.equal(refreshAgendaSlot(15 * 60 + 25)?.key, "afternoon");
   assert.equal(refreshAgendaSlot(15 * 60 + 24), null);
+});
+
+test("holiday checks skip Sundays for either agenda date", () => {
+  assert.equal(agendaHolidayName("2026-12-06", []), "วันอาทิตย์");
+  assert.equal(agendaHolidayName("2026-12-07", []), null);
+});
+
+test("stored company holidays are skipped and preserve their label", () => {
+  const holidays = parseHolidayCalendar(JSON.stringify([{ id: "company-day", date: "2026-12-07", title: "วันหยุดบริษัท" }]));
+  assert.equal(agendaHolidayName("2026-12-07", holidays), "วันหยุดบริษัท");
+  assert.equal(agendaHolidayName("2026-12-08", holidays), null);
+});
+
+test("missing holiday settings use the planner defaults, while an empty saved list stays empty", () => {
+  assert.equal(agendaHolidayName("2026-01-01", parseHolidayCalendar(null)), "วันขึ้นปีใหม่");
+  assert.equal(agendaHolidayName("2026-01-01", parseHolidayCalendar("[]")), null);
 });

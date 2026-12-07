@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { supabase } from "@/lib/data-client";
 import { invalidateData } from "@/lib/data-sync";
+import { DEFAULT_HOLIDAYS as SHARED_DEFAULT_HOLIDAYS } from "@/lib/holiday-calendar";
 
 export type Holiday = {
   id: string;
@@ -15,43 +16,7 @@ const STORAGE_KEY = "app_calendar_holidays";
 const SETTINGS_KEY = "calendar_holidays";
 
 // วันหยุดเริ่มต้น (วันหยุดนักขัตฤกษ์สากล/ไทย)
-const DEFAULT_HOLIDAYS: Holiday[] = [
-  {
-    id: "def-newyear",
-    date: "2026-01-01",
-    title: "วันขึ้นปีใหม่",
-    note: "หยุดทำการเนื่องในวันขึ้นปีใหม่",
-    color: "rose",
-  },
-  {
-    id: "def-songkran-1",
-    date: "2026-04-13",
-    title: "วันสงกรานต์",
-    note: "หยุดเทศกาลสงกรานต์ประจำปี",
-    color: "rose",
-  },
-  {
-    id: "def-songkran-2",
-    date: "2026-04-14",
-    title: "วันสงกรานต์",
-    note: "หยุดเทศกาลสงกรานต์ประจำปี",
-    color: "rose",
-  },
-  {
-    id: "def-songkran-3",
-    date: "2026-04-15",
-    title: "วันสงกรานต์",
-    note: "หยุดเทศกาลสงกรานต์ประจำปี",
-    color: "rose",
-  },
-  {
-    id: "def-labor",
-    date: "2026-05-01",
-    title: "วันแรงงานแห่งชาติ",
-    note: "หยุดทำการเนื่องในวันแรงงาน",
-    color: "amber",
-  },
-];
+const DEFAULT_HOLIDAYS: Holiday[] = SHARED_DEFAULT_HOLIDAYS.map((holiday) => ({ ...holiday }));
 
 function readLocal(): Holiday[] {
   if (typeof window === "undefined") return DEFAULT_HOLIDAYS;

@@ -12,8 +12,17 @@ export const Route = createFileRoute("/api/public/agenda-line")({
         try { slot = String(((await request.json()) as { slot?: unknown })?.slot ?? ""); } catch { /* invalid */ }
         if (slot !== "morning" && slot !== "afternoon") return new Response("Bad slot", { status: 400 });
         const { bangkokToday, shiftIsoDate, agendaForDate, formatAgendaLine } = await import("@/lib/daily-agenda");
+        const { agendaHolidayName, parseHolidayCalendar } = await import("@/lib/holiday-calendar");
         const date = shiftIsoDate(bangkokToday(), slot === "afternoon" ? 1 : 0);
         const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
+        const { data: holidaySetting, error: holidayError } = await supabaseAdmin
+          .from("app_settings")
+          .select("value")
+          .eq("key", "calendar_holidays")
+          .maybeSingle();
+        if (holidayError) return Response.json({ ok: false, error: "holiday lookup failed" }, { status: 500 });
+        const holiday = agendaHolidayName(date, parseHolidayCalendar(holidaySetting?.value));
+        if (holiday) return Response.json({ ok: true, date, skipped: "holiday", holiday });
         const { data, error } = await supabaseAdmin
           .from("appointments")
           .select("id, work_order_id, visit_date, visit_time, customer_name, customer_address, customer_location, cust_id, serial_number, machine_label, service_type, job_detail, staff_name, sales_rep, vehicle_plate, status")
