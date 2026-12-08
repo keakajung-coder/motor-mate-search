@@ -21,7 +21,9 @@ export const Route = createFileRoute("/api/public/agenda-line")({
           .eq("key", "calendar_holidays")
           .maybeSingle();
         if (holidayError) return Response.json({ ok: false, error: "holiday lookup failed" }, { status: 500 });
-        const holiday = agendaHolidayName(date, parseHolidayCalendar(holidaySetting?.value));
+        const holidays = parseHolidayCalendar(holidaySetting?.value);
+        if (!holidays) return Response.json({ ok: false, error: "holiday calendar invalid" }, { status: 500 });
+        const holiday = agendaHolidayName(date, holidays);
         if (holiday) return Response.json({ ok: true, date, skipped: "holiday", holiday });
         const { data, error } = await supabaseAdmin
           .from("appointments")

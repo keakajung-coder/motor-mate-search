@@ -50,11 +50,21 @@ test("holiday checks skip Sundays for either agenda date", () => {
 
 test("stored company holidays are skipped and preserve their label", () => {
   const holidays = parseHolidayCalendar(JSON.stringify([{ id: "company-day", date: "2026-12-07", title: "วันหยุดบริษัท" }]));
+  assert.ok(holidays);
   assert.equal(agendaHolidayName("2026-12-07", holidays), "วันหยุดบริษัท");
   assert.equal(agendaHolidayName("2026-12-08", holidays), null);
 });
 
 test("missing holiday settings use the planner defaults, while an empty saved list stays empty", () => {
-  assert.equal(agendaHolidayName("2026-01-01", parseHolidayCalendar(null)), "วันขึ้นปีใหม่");
-  assert.equal(agendaHolidayName("2026-01-01", parseHolidayCalendar("[]")), null);
+  const defaults = parseHolidayCalendar(null);
+  const emptyList = parseHolidayCalendar("[]");
+  assert.ok(defaults);
+  assert.ok(emptyList);
+  assert.equal(agendaHolidayName("2026-01-01", defaults), "วันขึ้นปีใหม่");
+  assert.equal(agendaHolidayName("2026-01-01", emptyList), null);
+});
+
+test("invalid saved holiday data is rejected instead of risking a send", () => {
+  assert.equal(parseHolidayCalendar("not-json"), null);
+  assert.equal(parseHolidayCalendar(JSON.stringify([{ date: "bad-date", title: "วันหยุดบริษัท" }])), null);
 });

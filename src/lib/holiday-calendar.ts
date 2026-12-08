@@ -1,7 +1,7 @@
 export type HolidayCalendarEntry = {
   id?: string;
   date: string;
-  title: string;
+  title?: string | null;
   note?: string;
   color?: "rose" | "amber" | "purple" | "blue" | "emerald";
   created_at?: string;
@@ -59,16 +59,19 @@ function isHolidayCalendarEntry(value: unknown): value is HolidayCalendarEntry {
     && (typeof record["title"] === "string" || record["title"] == null);
 }
 
-/** Use the stored calendar when present; mirror the planner's defaults when it is absent or invalid. */
-export function parseHolidayCalendar(value: unknown): HolidayCalendarEntry[] {
-  if (typeof value !== "string" || !value.trim()) return DEFAULT_HOLIDAYS.map((holiday) => ({ ...holiday }));
+/** Use stored entries when present; apply planner defaults only when the setting is absent. */
+export function parseHolidayCalendar(value: unknown): HolidayCalendarEntry[] | null {
+  if (value == null || (typeof value === "string" && !value.trim())) {
+    return DEFAULT_HOLIDAYS.map((holiday) => ({ ...holiday }));
+  }
+  if (typeof value !== "string") return null;
 
   try {
     const parsed: unknown = JSON.parse(value);
-    if (!Array.isArray(parsed)) return DEFAULT_HOLIDAYS.map((holiday) => ({ ...holiday }));
-    return parsed.filter(isHolidayCalendarEntry);
+    if (!Array.isArray(parsed) || !parsed.every(isHolidayCalendarEntry)) return null;
+    return parsed;
   } catch {
-    return DEFAULT_HOLIDAYS.map((holiday) => ({ ...holiday }));
+    return null;
   }
 }
 
