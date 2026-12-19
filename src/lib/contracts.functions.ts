@@ -1,5 +1,6 @@
 import { createServerFn } from "@tanstack/react-start";
 import { contractJobStatus } from "@/lib/contract-job-policy";
+import { isValidContractPeriod, isValidISODate } from "@/lib/contract-expiry";
 
 export type ContractVisitInput = {
   id?: string | null;
@@ -22,7 +23,9 @@ export type ContractInput = {
   serial_number?: string | null;
   machine_label?: string | null;
   visits_per_year: number;
+  contract_no?: string | null;
   start_date: string;
+  end_date: string;
   note?: string | null;
   active?: boolean;
   visits: ContractVisitInput[];
@@ -46,14 +49,15 @@ const DATE_RE = /^\d{4}-\d{2}-\d{2}$/;
 
 /** อ่านรายการสัญญา (viewer อ่านได้) */
 export const listContracts = createServerFn({ method: "POST" })
-  .inputValidator((d: { machineUnitId?: string | null }) => d)
+  .inputValidator((d: { machineUnitId?: string | null; serialNumbers?: string[]; includeVisits?: boolean }) => d)
   .handler(async ({ data }) => {
     const supabaseAdmin = await viewerCtx();
     let q = supabaseAdmin
       .from("service_contracts")
-      .select("*, service_contract_visits(*, appointments(vehicle_plate))")
+      .select(data.includeVisits === false ? "*" : "*, service_contract_visits(*, appointments(vehicle_plate))")
       .order("created_at", { ascending: false });
     if (data.machineUnitId) q = q.eq("machine_unit_id", data.machineUnitId);
+    else if (data.serialNumbers?.length) q = q.in("serial_number", data.serialNumbers);
     const { data: rows, error } = await q;
     if (error) throw new Error("โหลดข้อมูลสัญญาไม่สำเร็จ");
 
@@ -75,11 +79,15 @@ export const saveContract = createServerFn({ method: "POST" })
     const supabaseAdmin = await adminCtx();
     const customerName = (data.customer_name ?? "").trim();
     if (!customerName) throw new Error("กรุณาระบุชื่อลูกค้า");
-    if (!DATE_RE.test(data.start_date ?? "")) throw new Error("วันเริ่มสัญญาไม่ถูกต้อง");
+    if (!isValidISODate(data.start_date)) throw new Error("วันเริ่มสัญญาไม่ถูกต้อง");
+    if (!isValidContractPeriod(data.start_date, data.end_date)) throw new Error("กรุณาระบุวันหมดอายุที่ไม่ก่อนวันเริ่มสัญญา");
     const visits = (data.visits ?? [])
-      .filter((v) => DATE_RE.test(v.visit_date ?? ""))
+      .filter((v) => isValidISODate(v.visit_date))
       .map((v, i) => ({ ...v, visit_no: i + 1 }));
     if (visits.length === 0) throw new Error("กรุณากำหนดงวดเข้าบริการอย่างน้อย 1 ครั้ง");
+    if (visits.some((visit) => visit.visit_date < data.start_date || visit.visit_date > data.end_date)) {
+      throw new Error("วันเข้าบริการทุกงวดต้องอยู่ภายในช่วงสัญญา");
+    }
     const { reviewVehicleZone } = await import("./vehicle-zone.server");
     const approvals = new Map<number, { signature: string; conflicts: unknown; approved_at: string; approved_by: string } | null>();
     for (const v of visits) {
@@ -95,7 +103,9 @@ export const saveContract = createServerFn({ method: "POST" })
       serial_number: data.serial_number ?? null,
       machine_label: data.machine_label ?? null,
       visits_per_year: Math.max(1, Math.min(52, Math.floor(data.visits_per_year) || visits.length)),
+      contract_no: data.contract_no?.trim() || null,
       start_date: data.start_date,
+      end_date: data.end_date,
       note: data.note ?? null,
       active: data.active ?? true,
     };
